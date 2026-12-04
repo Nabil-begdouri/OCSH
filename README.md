@@ -1,319 +1,112 @@
-# OCSH – Operating System Command Shell
+# OCSH — Operating System Command Shell
 
-**A Mini Shell Developed in C – International University of Rabat (UIR)**
+Mini-shell en C réalisé pour le cours de Systèmes d'Exploitation (UIR / ESIN, Pr. Ilias Tougui).
 
-## 1. Project Overview
+OCSH lit des commandes, les exécute avec `fork` / `execvp`, relie les processus par des tubes (`->`), gère l'arrière-plan et les signaux, et exécute des scripts (`if`, `for`, `while`).
 
-OCSH is a mini command-line shell developed in the C programming language as part of the Operating Systems course at the International University of Rabat (UIR).
+## Équipe
 
-The main objective is to understand the internal mechanisms of a Unix-like shell, including command execution, process management, pipes, redirections, signals, environment variables and script interpretation.
+| Membre | Jalons | Branche |
+|---|---|---|
+| Nabil Ghannam Begdouri | 1 (boucle du shell) et 4 (variables) | `feature/shell` |
+| Taha Zahiri | 2 (builtins, redirections) et 5 (substitution, `.ocshrc`, historique, complétion) | `feature/builtins` |
+| Adam Allabouch | 3 (pipes, arrière-plan, signaux) et 6 (mode script) | `feature/pipes` |
 
-## 2. Features
+## Compilation et lancement
 
-### Command Execution
-- Interactive shell with a command prompt.
-- Command execution using `fork()`, `execvp()` and `waitpid()`.
-- Command parsing and execution.
-- Support for external Linux commands.
+Prérequis : `gcc`, `make` et la bibliothèque readline.
 
-### Built-in Commands and Aliases
+```
+sudo apt install -y build-essential libreadline-dev
+make
+./ocsh                  # mode interactif
+./ocsh script.ocsh      # mode script
+```
 
-OCSH provides the following custom commands:
+## Commandes
 
-| OCSH Command | Linux Equivalent |
+| Commande | Rôle |
 |---|---|
-| `go` | `cd` |
-| `quit` | `exit` |
-| `path` | `pwd` |
-| `say` | `echo` |
-| `info` | `help` |
-| `past` | `history` |
-| `list` | `ls` |
-| `show` | `cat` |
-| `copy` | `cp` |
-| `move` | `mv` |
-| `del` | `rm` |
-| `newdir` | `mkdir` |
-| `newfile` | `touch` |
+| `go [dossier]` | changer de dossier (`cd`) |
+| `path` | afficher le dossier courant (`pwd`) |
+| `say texte` | afficher du texte (`echo`) |
+| `list`, `show`, `copy`, `move`, `del` | `ls`, `cat`, `cp`, `mv`, `rm` |
+| `newdir`, `newfile` | `mkdir`, `touch` |
+| `past` | historique |
+| `info` | aide |
+| `osinfo` | informations sur le cours |
+| `export NOM=valeur` ou `NOM=valeur` | définir une variable |
+| `quit` | quitter |
 
-Additional command:
-- `osinfo`: displays the operating systems course information.
+Toute autre commande est lancée comme programme externe.
 
-### Pipes and Redirections
-- Command pipelines using the `->` operator.
-- Output redirection using `>`.
-- Append redirection using `>>`.
-- Input redirection using `<`.
+## Syntaxe
 
-Several redirections can be combined in one command, and built-ins
-(`say`, `path`, `osinfo`, `past`...) also work inside a pipeline or with `&`.
+| Élément | Exemple |
+|---|---|
+| Pipe | `list -> grep txt -> wc -l` |
+| Redirections | `say hello > f.txt`, `say plus >> f.txt`, `sort < f.txt > o.txt` |
+| Arrière-plan | `sleep 10 &` (affiche `[1] PID`, puis `Done`) |
+| Variables | `$NOM`, `${NOM}`, `$?` (dernier code), `$!` (dernier PID en arrière-plan) |
+| Arithmétique | `$((2+3))`, `$((x*2+1))` |
+| Substitution | `$(path)`, `` `path` `` |
+| Guillemets | `say "a   b"` garde les espaces ; `'$HOME'` n'est pas développé |
+| Fichier de configuration | `~/.ocshrc`, exécuté au démarrage |
 
-Example:
+## Mode script
 
-```bash
-list -> wc -l
-say Hello > output.txt
-show < output.txt
-sort < input.txt > sorted.txt
-say hello -> wc -c
+```
+for f in a b c
+do
+  echo item $f
+done
+i=0
+while test $i -lt 3
+do
+  i=$((i+1))
+done
+if test -f /etc/passwd
+then
+  echo oui
+else
+  echo non
+fi
 ```
 
-### Process Management
-- Background execution using `&`.
-- Foreground process management using `fg`.
-- Background process management using `bg`.
-- Job listing using `jobs`.
-- Signal handling with `SIGINT`, `SIGTSTP` and `SIGCHLD`.
-- Process interruption and suspension using keyboard shortcuts.
+`break` et `continue` fonctionnent dans les boucles. Une condition est vraie si la commande renvoie 0. Une erreur de syntaxe affiche `ocsh: line N: syntax error: ...` et le script se termine avec le code 2.
 
-### Environment Variables
-- Variable definition using `export`.
-- Variable expansion using `$VAR` and `${VAR}`.
-- Last command exit status using `$?`.
-- Last background process PID using `$!`.
-- Arithmetic expansion using `$((expression))`.
+## Fonctionnement
 
-Example:
+Pour chaque ligne, `execute_line` (`main.c`) fait :
 
-```bash
-export NAME=Nabil
-say $NAME
-say ${NAME}
+1. développer `$(...)`, les backticks, `$((...))` et les variables (`variables.c`, `extras.c`) ;
+2. repérer le `&` final ;
+3. découper la ligne aux `->` ;
+4. exécuter directement `go`, `export`, `quit` et les affectations (ils modifient le shell), sinon lancer le pipeline (`pipes.c`) : un `fork` par commande, `pipe` + `dup2` entre elles, redirections et builtins dans le fils.
+
+Signaux : le shell ignore SIGINT, les commandes au premier plan le rétablissent (Ctrl+C les tue sans tuer le shell, code 130). SIGCHLD récolte les jobs en arrière-plan, donc pas de zombies.
+
+## Organisation du code
+
+| Fichier | Contenu | Jalon |
+|---|---|---|
+| `code/shell.h` | en-têtes et déclarations partagées | — |
+| `code/main.c` | boucle readline, `execute_line`, découpage | 1 |
+| `code/variables.c` | variables, arithmétique, guillemets | 4 |
+| `code/builtins.c` | builtins et alias | 2 |
+| `code/redirections.c` | `>`, `>>`, `<` | 2 |
+| `code/extras.c` | `$(...)`, `.ocshrc`, complétion | 5 |
+| `code/pipes.c` | pipes, arrière-plan, SIGCHLD, Ctrl+C | 3 |
+| `code/script.c` | `if`, `for`, `while`, `break`, `continue` | 6 |
+
+## Tests
+
+```
+make test
 ```
 
-### History and Command Completion
-- Command history using `past` and the up/down arrow keys.
-- Command autocompletion using the Readline library.
-- Command substitution using `$(...)` and backticks (built-ins and `->` pipes work inside, e.g. `say $(list -> wc -l)`).
+lance `tests/run_tests.sh` (28 vérifications sur les six jalons) et `tests/test_signaux.py` (Ctrl+C et arrière-plan dans un pseudo-terminal). La démo en script est `tests/demo.ocsh` : `./ocsh tests/demo.ocsh`.
 
-Example:
+## Limites
 
-```bash
-say $(pwd)
-say `whoami`
-```
-
-### Script Execution
-OCSH supports script execution through:
-
-```bash
-./ocsh code/tests/demo.ocsh
-```
-
-The script interpreter supports:
-- Variable assignments.
-- `if`, `else` and `fi`.
-- `for` and `while` loops.
-- Arithmetic expansion.
-- `break` and `continue`.
-- Command execution and pipelines.
-
-## 3. Project Structure
-
-```text
-OCSH/
-├── code/
-│   ├── main.c
-│   ├── execution.c
-│   ├── execution.h
-│   ├── parser.c
-│   ├── parser.h
-│   ├── variables.c
-│   ├── variables.h
-│   ├── builtins.c
-│   ├── builtins.h
-│   ├── redirections.c
-│   ├── redirections.h
-│   ├── pipes.c
-│   ├── pipes.h
-│   ├── jobs.c
-│   ├── jobs.h
-│   ├── history.c
-│   ├── history.h
-│   ├── command_substitution.c
-│   ├── command_substitution.h
-│   ├── completion.c
-│   ├── completion.h
-│   ├── script.c
-│   ├── script.h
-│   ├── ocshrc.c
-│   ├── ocshrc.h
-│   ├── shell.h
-│   └── tests/
-│       ├── demo.ocsh
-│       └── test_jobs.py
-├── Makefile
-├── README.md
-├── rapport.pdf
-├── demo.mp4
-└── .gitignore
-```
-
-Configuration au démarrage : les lignes de `~/.ocshrc` sont exécutées au lancement du shell interactif (exemple : `export NOM=valeur`).
-
-Guillemets : `say "a   b"` conserve les espaces ; `'$HOME'` n'est pas développé.
-
-## 4. Requirements
-
-The following tools are required:
-
-- Linux or Ubuntu.
-- GCC compiler.
-- GNU Make.
-- GNU Readline development library.
-
-Install the required packages on Ubuntu:
-
-```bash
-sudo apt update
-sudo apt install build-essential libreadline-dev
-```
-
-## 5. Compilation
-
-Clone the repository:
-
-```bash
-git clone https://github.com/Nabil-begdouri/OCSH.git
-cd OCSH
-```
-
-Compile the project:
-
-```bash
-make
-```
-
-Clean generated files:
-
-```bash
-make clean
-```
-
-## 6. Execution
-
-Start the interactive shell:
-
-```bash
-./ocsh
-```
-
-The shell displays:
-
-```text
-ocsh>
-```
-
-To execute a script:
-
-```bash
-./ocsh code/tests/demo.ocsh
-```
-
-## 7. Usage Examples
-
-Display the current directory:
-
-```bash
-ocsh> path
-```
-
-List files:
-
-```bash
-ocsh> list
-```
-
-Create a directory:
-
-```bash
-ocsh> newdir test
-```
-
-Execute a pipeline:
-
-```bash
-ocsh> list -> wc -l
-```
-
-Redirect output:
-
-```bash
-ocsh> say Hello World > message.txt
-```
-
-Display file contents:
-
-```bash
-ocsh> show message.txt
-```
-
-Launch a background process:
-
-```bash
-ocsh> sleep 10 &
-```
-
-Display active jobs:
-
-```bash
-ocsh> jobs
-```
-
-Manage processes:
-
-```bash
-ocsh> fg 1
-ocsh> bg 1
-```
-
-Use environment variables:
-
-```bash
-ocsh> export NOM=Nabil
-ocsh> say $NOM
-```
-
-Display the last command status:
-
-```bash
-ocsh> say $?
-```
-
-## 8. Technologies
-
-- Programming Language: C
-- Operating System: Linux / Ubuntu
-- Compiler: GCC
-- Build System: GNU Make
-- Command Completion: GNU Readline
-- Version Control: Git and GitHub
-
-## 9. Team Contributions
-
-The project was developed collaboratively by three team members.
-
-- **Nabil:** REPL, command parsing, execution and environment variables.
-- **Adam:** Pipes, background processes, signal handling and script execution.
-- **Taha:** Built-in commands, redirections, history, command substitution and autocompletion.
-
-## 10. Livrables
-
-- `code/` : code source commenté
-- `rapport.pdf` : rapport (introduction, approche, explication du code, difficultés, résultats, liens avec le cours)
-- `demo.mp4` : vidéo de démonstration présentant le travail et expliquant le code
-
-## 11. Academic Context
-
-**Institution:** International University of Rabat (UIR)
-**Course:** Operating Systems
-**Project:** OCSH – Operating System Command Shell
-**Language:** C
-
-## 12. Tests
-
-```bash
-make
-./ocsh code/tests/demo.ocsh        # test du mode script
-python3 code/tests/test_jobs.py    # test du job control (pseudo-terminal)
-```
+Pas de `;` comme séparateur de commandes, ni de `2>`, `&&`, `||`. Les opérateurs de redirection doivent être entourés d'espaces. Pas de contrôle de jobs (`jobs`, `fg`, `bg`, Ctrl+Z).

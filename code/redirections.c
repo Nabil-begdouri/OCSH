@@ -1,100 +1,47 @@
 /*
- * redirections.c — Redirections d'entree/sortie (jalon 2).
+ * redirections.c : redirections d'entrée/sortie (jalon 2).
  *
- *   cmd > fichier    stdout ecrase le fichier
- *   cmd >> fichier   stdout ajoute a la fin du fichier
- *   cmd < fichier    stdin lit le fichier
- * On ouvre le fichier avec open(), puis dup2() le met a la place du
- * descripteur 0 (stdin) ou 1 (stdout) : le programme ne sait meme pas
- * qu'il ecrit dans un fichier.
+ *   cmd > fichier   : la sortie standard écrase le fichier
+ *   cmd >> fichier  : la sortie standard est ajoutée à la fin du fichier
+ *   cmd < fichier   : l'entrée standard est lue dans le fichier
+ * On ouvre le fichier avec open() puis dup2() le place à la place du descripteur
+ * 0 (stdin) ou 1 (stdout) : le programme ne sait même pas qu'il écrit dans un fichier.
  */
+#include "shell.h"
 
-#include <stdio.h>
-#include <unistd.h>
-#include <fcntl.h>
-#include <string.h>
-
-#include "redirections.h"
-
-/* Ouvre 'file' et le branche sur 'target_fd' (0 = stdin, 1 = stdout)
-   grace a dup2. Retourne 0 si OK, -1 en cas d'erreur. */
-static int redirect_to(const char *file, int flags, int target_fd)
-{
-    int fd = open(file, flags, 0644);
-
-    if (fd == -1)
-    {
-        perror(file);
-        return -1;
-    }
-
-    if (dup2(fd, target_fd) == -1)
-    {
-        perror("ocsh: dup2");
-        close(fd);
-        return -1;
-    }
-
-    close(fd);
-    return 0;
-}
-
-/* Traite TOUTES les redirections de la commande (ex: sort < in > out).
-   Les operateurs et noms de fichiers sont retires de args (compactage),
-   pour que execvp ne recoive que la commande et ses arguments.
-   Retourne le nombre de redirections faites, ou -1 en cas d'erreur. */
-int handle_redirection(char **args)
-{
-    int read_index = 0;
-    int write_index = 0;
-    int count = 0;
-
-    while (args[read_index] != NULL)
-    {
-        const char *op = args[read_index];
-        int flags = -1;
-        int target = -1;
-
-        if (strcmp(op, ">>") == 0)
-        {
-            flags = O_WRONLY | O_CREAT | O_APPEND;
-            target = STDOUT_FILENO;
-        }
-        else if (strcmp(op, ">") == 0)
-        {
-            flags = O_WRONLY | O_CREAT | O_TRUNC;
-            target = STDOUT_FILENO;
-        }
-        else if (strcmp(op, "<") == 0)
-        {
-            flags = O_RDONLY;
-            target = STDIN_FILENO;
-        }
-
-        if (target == -1)
-        {
-            /* argument normal : on le garde */
-            args[write_index++] = args[read_index++];
+/*
+ * Applique toutes les redirections de args, puis retire les opérateurs et les noms
+ * de fichiers du tableau. Appelée dans le processus FILS, avant execvp : le shell
+ * lui-même garde donc ses descripteurs normaux. Plusieurs redirections sont permises.
+ * Retourne 0, ou -1 si un fichier manque ou ne peut pas être ouvert.
+ */
+int redirect(char **args, int *quoted) {
+    int w = 0;
+    for (int i = 0; args[i]; i++) {
+        int app = !quoted[i] && !strcmp(args[i], ">>");
+        int out = !quoted[i] && !strcmp(args[i], ">");
+        int in = !quoted[i] && !strcmp(args[i], "<");
+        if (app || out || in) {
+            if (!args[i + 1]) {
+                fprintf(stderr, "ocsh: missing file after %s\n", args[i]);
+                return -1;
+            }
+            // Lecture seule pour <, sinon écriture avec création ; >> ajoute, > écrase.
+            int fl = in ? O_RDONLY : O_WRONLY | O_CREAT | (app ? O_APPEND : O_TRUNC);
+            int fd = open(args[i + 1], fl, 0644);
+            if (fd < 0) {
+                perror(args[i + 1]);
+                return -1;
+            }
+            // Le fichier remplace l'entrée ou la sortie standard.
+            dup2(fd, in ? STDIN_FILENO : STDOUT_FILENO);
+            close(fd);
+            i++;
             continue;
         }
-
-        if (args[read_index + 1] == NULL)
-        {
-            fprintf(stderr, "ocsh: fichier manquant apres '%s'\n", op);
-            args[write_index] = NULL;
-            return -1;
-        }
-
-        if (redirect_to(args[read_index + 1], flags, target) == -1)
-        {
-            args[write_index] = NULL;
-            return -1;
-        }
-
-        count++;
-        read_index += 2;   /* on saute l'operateur et le nom de fichier */
+        args[w] = args[i];
+        quoted[w++] = quoted[i];
     }
-
-    args[write_index] = NULL;
-    return count;
+    args[w] = NULL;
+    return 0;
 }
