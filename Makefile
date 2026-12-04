@@ -4,7 +4,7 @@ SRC = code/main.c code/variables.c code/builtins.c code/redirections.c code/extr
 ocsh: $(SRC) code/shell.h
 	$(CC) $(CFLAGS) -o ocsh $(SRC) -lreadline
 test: ocsh
-	./tests/run_tests.sh
-	python3 tests/test_signaux.py
+	./code/tests/run_tests.sh
+	python3 code/tests/test_signaux.py
 clean:
 	rm -f ocsh

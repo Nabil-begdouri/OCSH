@@ -1,5 +1,5 @@
 import os, pty, select, sys, time
-EXE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ocsh")
+EXE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ocsh")
 def session(lines, waits):
     pid, fd = pty.fork()
     if pid == 0:

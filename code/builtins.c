@@ -36,7 +36,7 @@ int state_builtin(char **a) {
     if (!strcmp(a[0], "go")) {
         const char *d = (!a[1] || !strcmp(a[1], "~")) ? getenv("HOME") : a[1];
         if (!d || chdir(d) != 0) {
-            perror("cd");
+            perror("go");
             return 1;
         }
         return 0;
@@ -66,7 +66,7 @@ int run_builtin(char **a) {
     if (!strcmp(a[0], "path")) {
         char cwd[1024];
         if (!getcwd(cwd, sizeof cwd)) {
-            perror("pwd");
+            perror("path");
             return 1;
         }
         printf("%s\n", cwd);

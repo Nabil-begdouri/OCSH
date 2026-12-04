@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-cd "$(dirname "$0")/.." || exit 1
+cd "$(dirname "$0")/../.." || exit 1
 ROOT=$(pwd)
 OCSH=$ROOT/ocsh
 PASS=0
@@ -105,7 +105,7 @@ printf 'break\n' > "$TMP/e2.ocsh"
 check "break hors boucle : code 2" "2" "$?"
 "$OCSH" /fichier/inexistant.ocsh >/dev/null 2>&1
 check "script inexistant : code 127" "127" "$?"
-check "demo.ocsh" "52a21dc334bca688d31f0ceb7c315618" "$("$OCSH" tests/demo.ocsh 2>&1 | md5sum | cut -c1-32)"
+check "demo.ocsh" "52a21dc334bca688d31f0ceb7c315618" "$("$OCSH" code/tests/demo.ocsh 2>&1 | md5sum | cut -c1-32)"
 echo
 echo "Resultat : $PASS reussis, $FAIL echoues"
 [ "$FAIL" -eq 0 ]

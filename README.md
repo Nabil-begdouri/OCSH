@@ -4,7 +4,7 @@ Mini-shell en C réalisé pour le cours de Systèmes d'Exploitation (UIR / ESIN,
 
 OCSH lit des commandes, les exécute avec `fork` / `execvp`, relie les processus par des tubes (`->`), gère l'arrière-plan et les signaux, et exécute des scripts (`if`, `for`, `while`).
 
-## Équipe
+## Équipe (groupe NAT)
 
 | Membre | Jalons | Branche |
 |---|---|---|
@@ -99,13 +99,24 @@ Signaux : le shell ignore SIGINT, les commandes au premier plan le rétablissent
 | `code/pipes.c` | pipes, arrière-plan, SIGCHLD, Ctrl+C | 3 |
 | `code/script.c` | `if`, `for`, `while`, `break`, `continue` | 6 |
 
+## Structure du dépôt
+
+```
+code/            code source C commenté + scripts
+  tests/         run_tests.sh, test_signaux.py, demo.ocsh
+Makefile         compilation (make) et tests (make test)
+README.md        ce fichier
+rapport.pdf      rapport du projet
+demo.mp4         vidéo de démonstration
+```
+
 ## Tests
 
 ```
 make test
 ```
 
-lance `tests/run_tests.sh` (28 vérifications sur les six jalons) et `tests/test_signaux.py` (Ctrl+C et arrière-plan dans un pseudo-terminal). La démo en script est `tests/demo.ocsh` : `./ocsh tests/demo.ocsh`.
+lance `code/tests/run_tests.sh` (28 vérifications sur les six jalons) et `code/tests/test_signaux.py` (Ctrl+C et arrière-plan dans un pseudo-terminal). La démo en script est `code/tests/demo.ocsh` : `./ocsh code/tests/demo.ocsh`.
 
 ## Limites
 
